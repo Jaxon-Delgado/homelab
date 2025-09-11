@@ -4,16 +4,6 @@
 
 This project demonstrates the process of deploying a **Concourse CI/CD instance** in a home lab environment. The setup uses **Proxmox LXC containers** to isolate components and leverages **systemd** for process management instead of Docker. The deployment includes a dedicated PostgreSQL database, a Concourse Web node, and a Concourse Worker node.
 
-### Concourse CI Architecture Diagram
-
-<p align=center>
-<img src="./concourse_architecture.png"
-     alt="Diagram of Concourse CI Internal Architecture. Shows the Load Balancer, ATC, TSA, and Worker sections, including how it uses Garden and BaggageClaim for API's."
-     style="align:center;" />
-</p>
-
----
-
 ## Objectives
 
 1. Provision LXC and VM in **Proxmox** for Concourse Web, Concourse Worker, and PostgreSQL nodes
@@ -61,6 +51,7 @@ You can create containers with the Proxmox UI or the CLI, in our case, we use th
 pct create 201 local:vztmpl/ubuntu-24.04-standard_24.04-1.amd64.tar.zst \
     --hostname postgres \
     --cores 2 --memory 4096 --swap 0 \
+    --password <SUPER_SECRET_PASSWORD> \ # REPLACE THIS 
     --rootfs local-lvm:8 \
     --net0 name=eth0,bridge=vmbr0,ip=dhcp \
     --unprivileged 1 \
@@ -70,6 +61,7 @@ pct create 201 local:vztmpl/ubuntu-24.04-standard_24.04-1.amd64.tar.zst \
 pct create 202 local:vztmpl/ubuntu-24.04-standard_24.04-1.amd64.tar.zst \
     --hostname concourse-web
     --cores 2 --memory 2048 --swap 0 \
+    --password <SUPER_SECRET_PASSWORD> \ # REPLACE THIS 
     --rootfs local-lvm:8 \
     --net0 name=eth0,bridge=vmbr0,ip=dhcp \
     --unprivileged 1 \
@@ -79,6 +71,7 @@ pct create 202 local:vztmpl/ubuntu-24.04-standard_24.04-1.amd64.tar.zst \
 pct create 203 local:vztmpl/ubuntu-24.04-standard_24.04-1.amd64.tar.zst \
     --hostname concourse-worker
     --cores 2 --memory 2048 --swap 0 \
+    --password <SUPER_SECRET_PASSWORD> \ # REPLACE THIS 
     --rootfs local-lvm:8 \
     --net0 name=eth0,bridge=vmbr0,ip=dhcp \
     --unprivileged 1 \
@@ -90,7 +83,9 @@ pct create 203 local:vztmpl/ubuntu-24.04-standard_24.04-1.amd64.tar.zst \
 After creating the containers, start them and update packages:
 
 ```bash
-apt update && apt upgrade -y
+pct start 201 && pct exec 201 -- apt update && apt upgrade -y
+pct start 202 && pct exec 202 -- apt update && apt upgrade -y
+pct start 203 && pct exec 203 -- apt update && apt upgrade -y
 ```
 
 ## Step 2: Setting up the PostgreSQL (LXC: postgres)

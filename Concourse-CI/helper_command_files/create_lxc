@@ -1,0 +1,37 @@
+# This is meant to be executed in your Proxmox shell 
+# to create LXC containers for a Concourse CI setup.
+
+# PostgreSQL 
+pct create 201 local:vztmpl/ubuntu-24.04-standard_24.04-1.amd64.tar.zst \
+    --hostname postgres \
+    --cores 2 --memory 4096 --swap 0 \
+    --password <SUPER_SECRET_PASSWORD> \ 
+    --rootfs local-lvm:8 \
+    --net0 name=eth0,bridge=vmbr0,ip=dhcp \
+    --unprivileged 1 \
+    --features keyctl=1,nesting=1
+
+# Concourse Web Node
+pct create 202 local:vztmpl/ubuntu-24.04-standard_24.04-1.amd64.tar.zst \
+    --hostname concourse-web
+    --cores 2 --memory 2048 --swap 0 \
+    --password <SUPER_SECRET_PASSWORD> \ 
+    --rootfs local-lvm:8 \
+    --net0 name=eth0,bridge=vmbr0,ip=dhcp \
+    --unprivileged 1 \
+    --features keyctl=1,nesting=1
+
+# Concourse Worker Node
+pct create 203 local:vztmpl/ubuntu-24.04-standard_24.04-1.amd64.tar.zst \
+    --hostname concourse-worker
+    --cores 2 --memory 2048 --swap 0 \
+    --password <SUPER_SECRET_PASSWORD> \ 
+    --rootfs local-lvm:8 \
+    --net0 name=eth0,bridge=vmbr0,ip=dhcp \
+    --unprivileged 1 \
+    --features keyctl=1,nesting=1
+
+# Start and update the containers
+pct start 201 && pct exec 201 -- apt update && apt upgrade -y
+pct start 202 && pct exec 202 -- apt update && apt upgrade -y
+pct start 203 && pct exec 203 -- apt update && apt upgrade -y

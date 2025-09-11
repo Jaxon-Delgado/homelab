@@ -1,0 +1,4 @@
+# Generate Keys for Concourse 
+ssh-keygen -t rsa -b 4096 -m PEM -f ./session_signing_key
+ssh-keygen -t rsa -b 4096 -m PEM -f ./tsa_host_key
+ssh-keygen -t rsa -b 4096 -m PEM -f ./worker_key
