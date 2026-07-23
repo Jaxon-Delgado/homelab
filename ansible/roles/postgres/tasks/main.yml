@@ -58,6 +58,12 @@
     state: present
   notify: restart postgresql
 
+# Handlers only run at end-of-play by default -- the role/db tasks below
+# connect over the local Unix socket, so a pending restart (e.g. picking up
+# the listen_addresses/pg_hba changes above) must apply now, not after them.
+- name: Flush pending handlers so Postgres is actually up before we connect
+  ansible.builtin.meta: flush_handlers
+
 - name: Ensure Concourse database role exists
   become: true
   become_user: postgres
