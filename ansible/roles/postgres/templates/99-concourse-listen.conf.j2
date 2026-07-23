@@ -1,0 +1,5 @@
+{{ ansible_managed | default('Managed by Ansible - roles/postgres') }}
+# Concourse's ATC connects via 127.0.0.1 (same VM); listen_addresses is opened up
+# beyond localhost only so the LAN can reach Postgres for debugging (see pg_hba
+# rule scoped to concourse_db_allowed_cidr).
+listen_addresses = '*'

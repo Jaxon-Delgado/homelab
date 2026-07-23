@@ -1,0 +1,78 @@
+---
+- name: Install PostgreSQL server and client tooling
+  ansible.builtin.apt:
+    name:
+      - postgresql
+      - postgresql-contrib
+      - python3-psycopg2
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure PostgreSQL is enabled and started
+  ansible.builtin.systemd:
+    name: postgresql
+    enabled: true
+    state: started
+
+- name: Discover installed PostgreSQL major-version config directory
+  ansible.builtin.find:
+    paths: /etc/postgresql
+    file_type: directory
+  register: postgres_version_dirs
+
+- name: Set PostgreSQL config path facts
+  ansible.builtin.set_fact:
+    postgres_main_dir: "{{ postgres_version_dirs.files[0].path }}/main"
+
+- name: Set PostgreSQL config file facts
+  ansible.builtin.set_fact:
+    postgres_conf_d_dir: "{{ postgres_main_dir }}/conf.d"
+    postgres_hba_path: "{{ postgres_main_dir }}/pg_hba.conf"
+
+- name: Ensure conf.d drop-in directory exists
+  ansible.builtin.file:
+    path: "{{ postgres_conf_d_dir }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: '0750'
+
+- name: Set listen_addresses via conf.d drop-in
+  ansible.builtin.template:
+    src: 99-concourse-listen.conf.j2
+    dest: "{{ postgres_conf_d_dir }}/99-concourse-listen.conf"
+    owner: postgres
+    group: postgres
+    mode: '0640'
+  notify: restart postgresql
+
+- name: Allow concourse_db_allowed_cidr to reach the Concourse database (scram-sha-256)
+  community.postgresql.postgresql_pg_hba:
+    dest: "{{ postgres_hba_path }}"
+    contype: host
+    databases: "{{ concourse_db_name }}"
+    users: "{{ concourse_db_user }}"
+    source: "{{ concourse_db_allowed_cidr }}"
+    method: scram-sha-256
+    state: present
+  notify: restart postgresql
+
+- name: Ensure Concourse database role exists
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: "{{ concourse_db_user }}"
+    password: "{{ concourse_db_password }}"
+    encrypted: true
+    role_attr_flags: LOGIN
+    state: present
+
+- name: Ensure Concourse database exists
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: "{{ concourse_db_name }}"
+    owner: "{{ concourse_db_user }}"
+    encoding: UTF-8
+    state: present

@@ -1,0 +1,23 @@
+[Unit]
+Description=Concourse CI worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile={{ concourse_install_dir }}/worker.env
+ExecStart={{ concourse_install_dir }}/bin/concourse worker
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGUSR2
+SendSIGKILL=yes
+TimeoutStopSec=300
+
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
