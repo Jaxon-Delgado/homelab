@@ -11,6 +11,12 @@ variable "proxmox_insecure" {
   default     = true
 }
 
+variable "proxmox_ssh_username" {
+  description = "SSH username on the Proxmox node itself, used by bpg/proxmox for operations with no HTTP API equivalent (e.g. disk import). Needs a key loaded in your local ssh-agent that's authorized for this user on the node."
+  type        = string
+  default     = "root"
+}
+
 # --- Datastores / image ---
 
 variable "datastore_id" {

@@ -56,8 +56,13 @@ Files: `versions.tf`, `providers.tf`, `main.tf`, `variables.tf`, `outputs.tf`,
 `terraform.tfvars.example`, `templates/hosts.ini.tftpl`, `modules/concourse-vm/`.
 
 **Provider auth:** bpg/proxmox reads `PROXMOX_VE_ENDPOINT` / `PROXMOX_VE_API_TOKEN` from the
-environment natively — provider block stays credential-free (`insecure = var.proxmox_insecure`
-for self-signed API certs, default true).
+environment natively for the HTTP API (`insecure = var.proxmox_insecure` for self-signed certs,
+default true). The disk-import path below (`import_from`) has no HTTP API equivalent — bpg/proxmox
+runs it over a real SSH connection to the node instead, and API-token auth has no reusable
+username for that, so the provider block also declares `ssh { agent = true, username =
+var.proxmox_ssh_username }` (default `"root"`). This authenticates via the operator's local
+ssh-agent — a key authorized on the Proxmox node must be loaded (`ssh-add`) before `terraform
+apply`.
 
 **Base image:** `proxmox_virtual_environment_download_file` pulls the Ubuntu 24.04 cloud image
 (`var.cloud_image_url`, default noble-server-cloudimg-amd64.img) onto `var.image_datastore_id`
@@ -91,7 +96,8 @@ Proxmox snippets-datastore prerequisite. Serial device + `cpu { type = "host" }`
 `datastore_id` (default `local-lvm`), `image_datastore_id`, `bridge` (default `vmbr0`),
 `gateway`, `dns_servers` (list, default `["1.1.1.1"]`), `web_ip_cidr`, `static_worker_ip_cidr`,
 `elastic_worker_ips` (bare IPs; CIDR bits from `var.network_cidr_bits`, default 24),
-`vm_username` (default `ubuntu`), `ssh_public_key`, `proxmox_insecure`.
+`vm_username` (default `ubuntu`), `ssh_public_key`, `proxmox_insecure`, `proxmox_ssh_username`
+(default `root`).
 
 **Outputs:** `web_ip`, `static_worker_ip`, `elastic_worker_ips` (active list), plus a
 `local_file` resource rendering `../ansible/inventory/hosts.ini` from `templates/hosts.ini.tftpl`
