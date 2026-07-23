@@ -1,0 +1,24 @@
+# Secrets / machine-local config (each has a committed .example twin)
+.env
+terraform/terraform.tfvars
+terraform/worker_count.auto.tfvars
+ansible/group_vars/all.yml
+ansible/inventory/hosts.ini
+
+# Terraform
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/terraform.tfstate
+terraform/terraform.tfstate.backup
+terraform/*.tfplan
+
+# Autoscaler runtime
+.autoscaler.lock
+.autoscaler-state.json
+autoscaler/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS / editor
+.DS_Store

@@ -1,0 +1,11 @@
+; Frozen contract (SPEC.md C2). Terraform renders the real hosts.ini in this exact shape.
+[web]
+<WEB_VM_IP> concourse_node_name=web
+
+[workers]
+<STATIC_WORKER_IP> concourse_worker_name=worker-static
+; elastic workers appended by Terraform as: <IP> concourse_worker_name=worker-elastic-<N>
+
+[all:vars]
+ansible_user=ubuntu
+ansible_ssh_common_args=-o StrictHostKeyChecking=accept-new
