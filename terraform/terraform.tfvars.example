@@ -1,0 +1,24 @@
+# Copy to terraform.tfvars and fill in. NEVER commit terraform.tfvars.
+#
+# Only variables without a sane default are listed here — see variables.tf
+# for everything else (datastore_id, image_datastore_id, cloud_image_url,
+# bridge, dns_servers, network_cidr_bits, vm_username, proxmox_insecure,
+# worker_count, vm_id_web, vm_id_static_worker, vm_id_elastic_base all have
+# defaults already).
+
+proxmox_node_name = "<PROXMOX_NODE_NAME>"
+
+gateway = "<GATEWAY_IP>"
+
+web_ip_cidr            = "<WEB_VM_IP>/24"
+static_worker_ip_cidr  = "<STATIC_WORKER_IP>/24"
+
+# Pre-reserved bare IPs (no CIDR bits — network_cidr_bits supplies those).
+# List length is the elastic pool's max size; worker_count picks a prefix.
+elastic_worker_ips = [
+  "<ELASTIC_WORKER_IP_0>",
+  "<ELASTIC_WORKER_IP_1>",
+  "<ELASTIC_WORKER_IP_2>",
+]
+
+ssh_public_key = "<SSH_PUBLIC_KEY>"
