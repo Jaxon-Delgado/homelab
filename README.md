@@ -52,7 +52,7 @@ web_ip_cidr                 = "10.0.0.5/24"
 static_worker_ip_cidr       = "10.0.0.6/24"
 elastic_worker_ips          = ["10.0.0.20", "10.0.0.21", "10.0.0.22"]
 gateway                     = "10.0.0.1"
-ssh_public_key              = file("~/.ssh/id_concourse.pub")
+ssh_public_key              = file(pathexpand("~/.ssh/id_concourse.pub"))
 ```
 
 **`ansible/group_vars/all.yml`** — database and admin user:

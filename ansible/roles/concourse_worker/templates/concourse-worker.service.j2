@@ -14,10 +14,9 @@ KillSignal=SIGUSR2
 SendSIGKILL=yes
 TimeoutStopSec=300
 
-NoNewPrivileges=true
-ProtectSystem=full
-ProtectHome=true
-PrivateTmp=true
+# Deliberately unsandboxed: NoNewPrivileges/ProtectSystem propagate into the
+# containerd build containers this worker spawns and break any pipeline step
+# that needs a privilege transition (sudo, mount, setuid tools).
 
 [Install]
 WantedBy=multi-user.target

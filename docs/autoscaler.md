@@ -302,8 +302,8 @@ curl -u admin:<PASSWORD> http://<WEB_VM_IP>:8080/api/v1/info
 
 **Fix:**
 ```bash
-# Manually run once to debug:
-sudo /usr/local/bin/concourse-autoscaler --once --verbose
+# Manually run once to debug (same invocation the systemd unit uses):
+sudo uv --directory /opt/concourse-deploy/autoscaler run concourse-autoscaler --once --verbose
 
 # Then re-enable timer:
 sudo systemctl enable --now concourse-autoscaler.timer

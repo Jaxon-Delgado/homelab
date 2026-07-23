@@ -243,6 +243,12 @@ rsync -az \
 
 echo "==> repo synced to root@${CONTROL_NODE_IP}:/opt/concourse-deploy"
 
+# .terraform/ is excluded from the rsync, so the control node's copy needs its
+# own provider install or the autoscaler's first `terraform apply` dies.
+echo "==> running terraform init on control node..."
+ssh "${SSH_OPTS[@]}" "root@${CONTROL_NODE_IP}" \
+  "terraform -chdir=/opt/concourse-deploy/terraform init -input=false"
+
 # ---------------------------------------------------------------------------
 # Step D: generate /etc/concourse-autoscaler.env from the local .env, and
 # install (but do not enable) the autoscaler systemd unit + timer.
@@ -255,6 +261,8 @@ AUTOSCALER_ENV_CONTENT="$(
 CONCOURSE_URL=${CONCOURSE_URL:-}
 CONCOURSE_USERNAME=${CONCOURSE_USERNAME:-}
 CONCOURSE_PASSWORD=${CONCOURSE_PASSWORD:-}
+PROXMOX_VE_ENDPOINT=${PROXMOX_VE_ENDPOINT:-}
+PROXMOX_VE_API_TOKEN=${PROXMOX_VE_API_TOKEN:-}
 $(env | grep '^AUTOSCALER_' || true)
 AUTOSCALER_REPO_DIR=/opt/concourse-deploy
 ENVEOF

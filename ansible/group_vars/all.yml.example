@@ -11,3 +11,10 @@ concourse_db_allowed_cidr: "<LAN_SUBNET_CIDR>"        # e.g. 10.0.0.0/24
 concourse_admin_user: admin
 concourse_admin_password: REPLACE_ME_STRONG_ADMIN_PASSWORD
 concourse_cluster_name: Concourse
+
+# --- external exposure (docs/expose-externally.md) ---
+# Setting concourse_github_client_id turns on the GitHub OAuth block in
+# web.env; all three must then be set together.
+# concourse_github_client_id: "<OAUTH_APP_ID>"
+# concourse_github_client_secret: "<OAUTH_APP_SECRET>"
+# concourse_main_team_github_user: "<YOUR_GITHUB_USERNAME>"

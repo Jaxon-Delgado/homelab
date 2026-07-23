@@ -33,7 +33,10 @@ Edit `ansible/group_vars/all.yml`:
 ```yaml
 concourse_github_client_id: "YOUR_CLIENT_ID"
 concourse_github_client_secret: "YOUR_CLIENT_SECRET"
+concourse_main_team_github_user: "YOUR_GITHUB_USERNAME"
 ```
+
+All three are required together — `concourse_main_team_github_user` is the GitHub account granted access to the `main` team; without it nobody can log in via OAuth.
 
 Also, update `concourse_external_url` to your domain:
 
@@ -41,7 +44,7 @@ Also, update `concourse_external_url` to your domain:
 concourse_external_url: "https://ci.example.com"
 ```
 
-> **Note:** The `ansible/templates/web.env.j2` template already has commented-out CONCOURSE_GITHUB_* blocks. Your YAML vars above will uncomment them automatically during provisioning.
+> **Note:** The `ansible/roles/concourse_web/templates/web.env.j2` template renders the `CONCOURSE_GITHUB_*` lines automatically once `concourse_github_client_id` is defined in your `all.yml` — no template editing needed. Verify after provisioning with: `ssh ubuntu@<WEB_VM_IP> sudo grep GITHUB /usr/local/concourse/web.env`
 
 ---
 

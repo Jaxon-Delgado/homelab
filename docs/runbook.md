@@ -181,7 +181,7 @@ ssh ubuntu@<WORKER_VM_IP> journalctl -u concourse-worker -f
 1. Verify the worker's TSA address in its environment:
    ```bash
    ssh ubuntu@<WORKER_VM_IP>
-   cat /etc/systemd/system/concourse-worker.service.d/override.conf
+   sudo cat /usr/local/concourse/worker.env
    ```
    Should show `CONCOURSE_TSA_HOST=<WEB_VM_IP>:2222` (or hostname resolving to web IP).
 
@@ -209,7 +209,7 @@ ssh ubuntu@<WORKER_VM_IP> journalctl -u concourse-worker -f
 1. Verify credentials in the ATC environment:
    ```bash
    ssh ubuntu@<WEB_VM_IP>
-   cat /etc/systemd/system/concourse-web.service.d/override.conf | grep POSTGRES
+   sudo grep POSTGRES /usr/local/concourse/web.env
    ```
 
 2. Check Postgres auth config:

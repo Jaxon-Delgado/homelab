@@ -24,3 +24,6 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Don't depend on the editable install resolving — uv/hatchling .pth handling
+# has proven flaky across venv rebuilds on some interpreters.
+pythonpath = ["src"]

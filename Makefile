@@ -11,6 +11,10 @@ export
 
 SHELL := /bin/bash
 
+# ansible only auto-loads ansible.cfg from the *current* directory, and every
+# target here runs from the repo root — point it at the real one explicitly.
+export ANSIBLE_CONFIG := $(CURDIR)/ansible/ansible.cfg
+
 .DEFAULT_GOAL := help
 
 .PHONY: help setup init plan deploy provision scale status fly-install test \
