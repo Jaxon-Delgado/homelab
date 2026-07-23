@@ -1,0 +1,9 @@
+[web]
+${web_ip} concourse_node_name=web
+
+[workers]
+${static_worker_ip} concourse_worker_name=worker-static
+${elastic_worker_lines}
+[all:vars]
+ansible_user=${vm_username}
+ansible_ssh_common_args=-o StrictHostKeyChecking=accept-new
