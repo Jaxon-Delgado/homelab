@@ -1,0 +1,24 @@
+[Unit]
+Description=Concourse CI web (ATC + TSA)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=concourse
+Group=concourse
+EnvironmentFile={{ concourse_install_dir }}/web.env
+ExecStart={{ concourse_install_dir }}/bin/concourse web
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=60
+
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
