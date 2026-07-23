@@ -64,6 +64,36 @@
 - name: Flush pending handlers so Postgres is actually up before we connect
   ansible.builtin.meta: flush_handlers
 
+# `systemd: name=postgresql` above only checks Debian's dispatcher unit,
+# which reports itself active(exited) regardless of whether the real
+# per-version cluster actually stayed up -- so a cluster stuck failed (e.g.
+# from a since-fixed config error on an earlier run) is invisible to it, and
+# once the config file stops changing, nothing above notifies a restart
+# either. Check and fix the real cluster unit explicitly before relying on it.
+- name: Determine installed PostgreSQL major version
+  ansible.builtin.set_fact:
+    postgres_major_version: "{{ postgres_version_dirs.files[0].path | basename }}"
+
+- name: Check whether the PostgreSQL cluster service is active
+  ansible.builtin.command: "systemctl is-active postgresql@{{ postgres_major_version }}-main"
+  register: postgres_cluster_active
+  changed_when: false
+  failed_when: false
+
+- name: Restart the PostgreSQL cluster service if it isn't actually active
+  ansible.builtin.systemd:
+    name: "postgresql@{{ postgres_major_version }}-main"
+    state: restarted
+  when: postgres_cluster_active.stdout != "active"
+
+- name: Wait for PostgreSQL to accept local connections
+  ansible.builtin.command: pg_isready -h /var/run/postgresql
+  register: postgres_ready
+  changed_when: false
+  until: postgres_ready.rc == 0
+  retries: 10
+  delay: 2
+
 - name: Ensure Concourse database role exists
   become: true
   become_user: postgres
