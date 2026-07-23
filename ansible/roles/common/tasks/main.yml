@@ -11,11 +11,14 @@
       - tar
       - ca-certificates
       - postgresql-client
-      - qemu-guest-agent
     state: present
 
-- name: Enable and start qemu-guest-agent
-  ansible.builtin.systemd:
+# qemu-guest-agent is deliberately NOT installed: Terraform disables its
+# virtio-serial channel (agent { enabled = false } in modules/concourse-vm)
+# since static IPs mean nothing in this stack reads agent-provided data.
+# Installing/starting the service without that channel fails at boot --
+# its systemd unit depends on a device node Proxmox never creates.
+- name: Remove qemu-guest-agent if present (stray from an earlier attempt)
+  ansible.builtin.apt:
     name: qemu-guest-agent
-    enabled: true
-    state: started
+    state: absent

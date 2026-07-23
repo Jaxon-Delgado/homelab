@@ -67,7 +67,9 @@ apply`.
 **Base image:** `proxmox_virtual_environment_download_file` pulls the Ubuntu 24.04 cloud image
 (`var.cloud_image_url`, default noble-server-cloudimg-amd64.img) onto `var.image_datastore_id`
 (default `"local"`). VMs attach it via disk import. Use `agent { enabled = false }` — static IPs
-mean we never wait on qemu-guest-agent (Ansible installs it later for niceties).
+mean we never wait on qemu-guest-agent — and Ansible must not try to install/start it either:
+without the virtio-serial channel Proxmox never attaches, the systemd unit's device dependency
+never resolves and the service fails to start.
 
 **Module `concourse-vm`** (one generic VM shape) inputs: `name`, `vm_id`, `node_name`, `cores`,
 `memory_mb`, `disk_gb`, `datastore_id`, `image_file_id`, `bridge`, `ip_cidr` (e.g. `"10.0.0.5/24"`),
@@ -154,8 +156,8 @@ concourse_cluster_name: Concourse
 ```
 
 **Roles:**
-- `common` — apt update, install `curl tar ca-certificates postgresql-client qemu-guest-agent`,
-  enable qemu-guest-agent.
+- `common` — apt update, install `curl tar ca-certificates postgresql-client`. Explicitly does
+  NOT install qemu-guest-agent — see C1's `agent { enabled = false }` note for why.
 - `postgres` (host group `web`) — install postgresql + contrib, create db/user from vars, set
   `listen_addresses` and a `pg_hba.conf` rule for `concourse_db_allowed_cidr` (scram-sha-256),
   restart+enable. Postgres and ATC share the VM, so ATC connects via `127.0.0.1` — the CIDR rule
