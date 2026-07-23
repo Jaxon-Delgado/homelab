@@ -213,8 +213,17 @@ CONCOURSE_TSA_HOST={{ hostvars[groups['web'][0]].ansible_host | default(groups['
 CONCOURSE_TSA_PUBLIC_KEY={{ concourse_keys_dir }}/tsa_host_key.pub
 CONCOURSE_TSA_WORKER_PRIVATE_KEY={{ concourse_keys_dir }}/worker_key
 CONCOURSE_RUNTIME=containerd
-CONCOURSE_BAGGAGECLAIM_DRIVER=overlay
+CONCOURSE_BAGGAGECLAIM_DRIVER=naive
 ```
+
+> Originally `overlay` per the ADR's default assumption for a full-VM worker (vs. the LXC
+> overlayfs problems v1 hit). In practice, on the first real deploy, `overlay` failed 100% of
+> container creations with `error preparing rootfs: remount-private ... flags=MS_PRIVATE:
+> permission denied` from runc — confirmed not a capability/AppArmor/kernel-overlayfs-support
+> issue (all reproduced fine manually, including inside a fresh unshared mount namespace); the
+> actual failing call happens inside a containerd-shim/runc process that daemonizes away before
+> it can be traced. Switched to `naive` (plain directory-copy volumes) as the documented
+> fallback — real perf cost, acceptable for a homelab.
 
 Systemd units exactly as validated in v1 (web: `User=concourse`, `Restart=on-failure`,
 `KillSignal=SIGTERM`, `TimeoutStopSec=60`, hardening block; worker: `User=root`,
