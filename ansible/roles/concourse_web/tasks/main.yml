@@ -19,12 +19,36 @@
     path: "{{ concourse_install_dir }}/bin/concourse"
   register: concourse_web_bin_stat
 
+- name: Check installed Concourse version
+  ansible.builtin.command: "{{ concourse_install_dir }}/bin/concourse --version"
+  register: concourse_web_installed_version
+  changed_when: false
+  when: concourse_web_bin_stat.stat.exists
+
+# The tarball unpacks into a version-independent path, so a bare "does the binary
+# exist" check can't detect a concourse_version bump — wipe just the tarball-owned
+# bin/ dir whenever the installed binary's own --version disagrees with group_vars,
+# so the download/unpack below actually re-triggers. Deliberately scoped to bin/
+# only: concourse_install_dir also holds keys/ (concourse_keys_dir) and web.env,
+# which must survive a version bump untouched.
+- name: Remove tarball-owned bin/ on version mismatch
+  ansible.builtin.file:
+    path: "{{ concourse_install_dir }}/bin"
+    state: absent
+  when: concourse_web_bin_stat.stat.exists and concourse_web_installed_version.stdout | trim != concourse_version
+  notify: restart concourse-web
+
+- name: Re-check whether Concourse is unpacked
+  ansible.builtin.stat:
+    path: "{{ concourse_install_dir }}/bin/concourse"
+  register: concourse_web_bin_stat2
+
 - name: Download Concourse release tarball
   ansible.builtin.get_url:
     url: "https://github.com/concourse/concourse/releases/download/v{{ concourse_version }}/concourse-{{ concourse_version }}-linux-amd64.tgz"
     dest: "/tmp/concourse-{{ concourse_version }}-linux-amd64.tgz"
     mode: '0644'
-  when: not concourse_web_bin_stat.stat.exists
+  when: not concourse_web_bin_stat2.stat.exists
 
 - name: Unpack Concourse release tarball into /usr/local
   ansible.builtin.unarchive:
