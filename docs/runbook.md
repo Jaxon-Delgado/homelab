@@ -14,7 +14,7 @@ To run more concurrent builds, add elastic workers:
 make scale WORKERS=5
 ```
 
-This writes `terraform/worker_count.auto.tfvars` (with `worker_count = 5`), applies Terraform, and provisions the new worker VMs. Monitor the web UI → Workers to watch them register.
+This writes `terraform/worker_count.auto.tfvars` (with `worker_count = 5`), applies Terraform, and provisions the new worker LXCs. Monitor the web UI → Workers to watch them register.
 
 ### Scale down
 
@@ -147,10 +147,10 @@ journalctl -u concourse-web --since "1 hour ago"
 
 ### Worker
 
-On a worker VM:
+On a worker LXC (workers are reached as root; web is reached as ubuntu):
 
 ```bash
-ssh ubuntu@<WORKER_VM_IP>
+ssh root@<WORKER_IP>
 journalctl -u concourse-worker -f
 journalctl -u concourse-worker -n 50
 ```
@@ -164,7 +164,7 @@ To see both at once from your Mac:
 ssh ubuntu@<WEB_VM_IP> journalctl -u concourse-web -f
 
 # Terminal 2
-ssh ubuntu@<WORKER_VM_IP> journalctl -u concourse-worker -f
+ssh root@<WORKER_IP> journalctl -u concourse-worker -f
 ```
 
 ---
@@ -180,14 +180,14 @@ ssh ubuntu@<WORKER_VM_IP> journalctl -u concourse-worker -f
 **Check:**
 1. Verify the worker's TSA address in its environment:
    ```bash
-   ssh ubuntu@<WORKER_VM_IP>
-   sudo cat /usr/local/concourse/worker.env
+   ssh root@<WORKER_IP>
+   cat /usr/local/concourse/worker.env
    ```
    Should show `CONCOURSE_TSA_HOST=<WEB_VM_IP>:2222` (or hostname resolving to web IP).
 
-2. Firewall: worker VM must reach port 2222 on the web VM.
+2. Firewall: worker LXC must reach port 2222 on the web VM.
    ```bash
-   ssh ubuntu@<WORKER_VM_IP>
+   ssh root@<WORKER_IP>
    curl -v telnet://<WEB_VM_IP>:2222
    ```
 
@@ -250,26 +250,40 @@ Should be `http://<WEB_VM_IP>:8080` (LAN-only) or your domain (if exposed extern
 
 Then `make provision` to restart.
 
+### Worker rebuild and SSH host key changes
+
+**When:** After any `make scale` or rebuild operation on a worker LXC.
+
+**Note:** Worker LXCs present new SSH host keys on each rebuild. After applying Terraform changes, remove the old key from your known_hosts:
+
+```bash
+ssh-keygen -R <worker-ip>
+```
+
+On your next SSH connection, the new key will be accepted (thanks to `ansible_ssh_common_args=-o StrictHostKeyChecking=accept-new` in the inventory).
+
+Also remember: **workers are reached as `root`** (no ubuntu user on LXCs), while **web is reached as `ubuntu`** (cloud-init user on the VM).
+
 ### Worker container/runtime failures
 
 **Symptom:** Builds fail with "container not found" or "rootfs not mounted"; logs show containerd or overlay driver errors.
 
-**Cause:** containerd runtime misconfiguration (rare in this setup since we use VMs, not LXCs).
+**Cause:** containerd runtime misconfiguration (rare in this setup).
 
 **Check:**
 
-On the affected worker:
+On the affected worker LXC:
 
 ```bash
-ssh ubuntu@<WORKER_VM_IP>
-sudo ctr version
-sudo ctr image list | head
+ssh root@<WORKER_IP>
+ctr version
+ctr image list | head
 journalctl -u concourse-worker -n 100 | grep -i "container\|overlay\|runtime"
 ```
 
 **Fix:**
-- If containerd is not running: `sudo systemctl restart containerd`
-- If overlay driver is not loaded: `sudo modprobe overlay`
+- If containerd is not running: `systemctl restart containerd`
+- If overlay driver is not loaded: `modprobe overlay`
 - Re-run `make provision` to reinstall the worker role from scratch.
 
 ### Autoscaler in dry-run shows wrong actions
