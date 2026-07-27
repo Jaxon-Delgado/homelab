@@ -17,6 +17,11 @@ variable "proxmox_ssh_username" {
   default     = "root"
 }
 
+variable "proxmox_ssh_host" {
+  description = "Address of the Proxmox node for direct SSH. Worker LXC feature flags (keyctl/fuse) are root@pam-only via the API, so modules/concourse-lxc applies them with pct over this connection."
+  type        = string
+}
+
 # --- Datastores / image ---
 
 variable "datastore_id" {

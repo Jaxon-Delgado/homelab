@@ -68,3 +68,14 @@ variable "tags" {
   type        = list(string)
   default     = []
 }
+
+variable "proxmox_ssh_host" {
+  description = "Proxmox node address for root SSH (pct-applied feature flags)."
+  type        = string
+}
+
+variable "proxmox_ssh_user" {
+  description = "SSH user on the Proxmox node; must be able to run pct."
+  type        = string
+  default     = "root"
+}

@@ -11,10 +11,12 @@ resource "proxmox_virtual_environment_container" "this" {
   unprivileged  = true
   start_on_boot = true
 
-  features {
-    nesting = true
-    keyctl  = true
-    fuse    = true
+  # No features block here: PVE only lets root@pam set keyctl/fuse, and the
+  # API token isn't root@pam — terraform_data.features below applies them
+  # via pct over root SSH instead. ignore_changes stops the provider trying
+  # to strip those out-of-band flags on every subsequent plan.
+  lifecycle {
+    ignore_changes = [features]
   }
 
   cpu {
@@ -58,5 +60,17 @@ resource "proxmox_virtual_environment_container" "this" {
     user_account {
       keys = [var.ssh_public_key]
     }
+  }
+}
+
+# nesting/keyctl/fuse (fuse is required for `privileged: true` pipeline
+# steps) are root@pam-only via the API, so they're applied out-of-band over
+# the same root SSH channel bpg already needs for disk imports. Re-runs
+# whenever the container is replaced; the sleep gives sshd time to come up.
+resource "terraform_data" "features" {
+  triggers_replace = proxmox_virtual_environment_container.this.id
+
+  provisioner "local-exec" {
+    command = "ssh -o StrictHostKeyChecking=accept-new ${var.proxmox_ssh_user}@${var.proxmox_ssh_host} 'pct stop ${var.vm_id} && pct set ${var.vm_id} --features keyctl=1,nesting=1,fuse=1 && pct start ${var.vm_id}' && sleep 5"
   }
 }

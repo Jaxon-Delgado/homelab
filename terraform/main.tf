@@ -66,6 +66,8 @@ module "static_worker" {
   dns_servers      = var.dns_servers
   ssh_public_key   = var.ssh_public_key
   tags             = ["concourse-deploy", "concourse-worker", "static"]
+  proxmox_ssh_host = var.proxmox_ssh_host
+  proxmox_ssh_user = var.proxmox_ssh_username
 }
 
 # Elastic pool: count = worker_count (the autoscaler API). Always takes IPs
@@ -90,6 +92,8 @@ module "elastic_workers" {
   dns_servers      = var.dns_servers
   ssh_public_key   = var.ssh_public_key
   tags             = ["concourse-deploy", "concourse-worker", "elastic"]
+  proxmox_ssh_host = var.proxmox_ssh_host
+  proxmox_ssh_user = var.proxmox_ssh_username
 }
 
 # Pre-rendered so the template itself doesn't need a %{ for } control block
