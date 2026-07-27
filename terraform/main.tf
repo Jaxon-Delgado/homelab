@@ -9,6 +9,10 @@ resource "proxmox_virtual_environment_download_file" "ubuntu_cloud_image" {
   node_name    = var.proxmox_node_name
   url          = var.cloud_image_url
   file_name    = basename(var.cloud_image_url)
+  # The URL tracks noble/current, so upstream rebuilds change the file size.
+  # overwrite=false stops the provider re-downloading (and thus replacing the
+  # resource id, which would force-replace every VM disk imported from it).
+  overwrite = false
 }
 
 # Ubuntu 24.04 standard LXC template for worker containers. Already present
