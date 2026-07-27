@@ -6,6 +6,11 @@
 <STATIC_WORKER_IP> concourse_worker_name=worker-static
 ; elastic workers appended by Terraform as: <IP> concourse_worker_name=worker-elastic-<N>
 
-[all:vars]
+[web:vars]
 ansible_user=ubuntu
+
+[workers:vars]
+ansible_user=root
+
+[all:vars]
 ansible_ssh_common_args=-o StrictHostKeyChecking=accept-new

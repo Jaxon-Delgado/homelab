@@ -37,6 +37,12 @@ variable "cloud_image_url" {
   default     = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
 }
 
+variable "lxc_template_url" {
+  description = "URL of the Ubuntu 24.04 standard LXC template."
+  type        = string
+  default     = "http://download.proxmox.com/images/system/ubuntu-24.04-standard_24.04-2_amd64.tar.zst"
+}
+
 # --- Networking ---
 
 variable "bridge" {

@@ -11,6 +11,17 @@ resource "proxmox_virtual_environment_download_file" "ubuntu_cloud_image" {
   file_name    = basename(var.cloud_image_url)
 }
 
+# Ubuntu 24.04 standard LXC template for worker containers. Already present
+# on the node's local datastore outside Terraform, so overwrite_unmanaged
+# adopts it instead of erroring on a pre-existing file.
+resource "proxmox_virtual_environment_download_file" "ubuntu_lxc_template" {
+  content_type        = "vztmpl"
+  datastore_id        = var.image_datastore_id
+  node_name           = var.proxmox_node_name
+  url                 = var.lxc_template_url
+  overwrite_unmanaged = true
+}
+
 # concourse-web: ATC + TSA + Postgres, all on one VM.
 module "web" {
   source = "./modules/concourse-vm"
@@ -35,23 +46,22 @@ module "web" {
 # Always-on static worker — baseline build capacity independent of the
 # autoscaler.
 module "static_worker" {
-  source = "./modules/concourse-vm"
+  source = "./modules/concourse-lxc"
 
-  name           = "concourse-worker-static"
-  vm_id          = var.vm_id_static_worker
-  node_name      = var.proxmox_node_name
-  cores          = 2
-  memory_mb      = 4096
-  disk_gb        = 48
-  datastore_id   = var.datastore_id
-  image_file_id  = proxmox_virtual_environment_download_file.ubuntu_cloud_image.id
-  bridge         = var.bridge
-  ip_cidr        = var.static_worker_ip_cidr
-  gateway        = var.gateway
-  dns_servers    = var.dns_servers
-  username       = var.vm_username
-  ssh_public_key = var.ssh_public_key
-  tags           = ["concourse-deploy", "concourse-worker", "static"]
+  name             = "concourse-worker-static"
+  vm_id            = var.vm_id_static_worker
+  node_name        = var.proxmox_node_name
+  cores            = 2
+  memory_mb        = 4096
+  disk_gb          = 48
+  datastore_id     = var.datastore_id
+  template_file_id = proxmox_virtual_environment_download_file.ubuntu_lxc_template.id
+  bridge           = var.bridge
+  ip_cidr          = var.static_worker_ip_cidr
+  gateway          = var.gateway
+  dns_servers      = var.dns_servers
+  ssh_public_key   = var.ssh_public_key
+  tags             = ["concourse-deploy", "concourse-worker", "static"]
 }
 
 # Elastic pool: count = worker_count (the autoscaler API). Always takes IPs
@@ -59,24 +69,23 @@ module "static_worker" {
 # down) removes the highest index first — Terraform's own count-ordering
 # semantics, which the autoscaler relies on.
 module "elastic_workers" {
-  source = "./modules/concourse-vm"
+  source = "./modules/concourse-lxc"
   count  = var.worker_count
 
-  name           = "concourse-worker-${count.index}"
-  vm_id          = var.vm_id_elastic_base + count.index
-  node_name      = var.proxmox_node_name
-  cores          = 4
-  memory_mb      = 7168
-  disk_gb        = 48
-  datastore_id   = var.datastore_id
-  image_file_id  = proxmox_virtual_environment_download_file.ubuntu_cloud_image.id
-  bridge         = var.bridge
-  ip_cidr        = "${var.elastic_worker_ips[count.index]}/${var.network_cidr_bits}"
-  gateway        = var.gateway
-  dns_servers    = var.dns_servers
-  username       = var.vm_username
-  ssh_public_key = var.ssh_public_key
-  tags           = ["concourse-deploy", "concourse-worker", "elastic"]
+  name             = "concourse-worker-${count.index}"
+  vm_id            = var.vm_id_elastic_base + count.index
+  node_name        = var.proxmox_node_name
+  cores            = 4
+  memory_mb        = 7168
+  disk_gb          = 48
+  datastore_id     = var.datastore_id
+  template_file_id = proxmox_virtual_environment_download_file.ubuntu_lxc_template.id
+  bridge           = var.bridge
+  ip_cidr          = "${var.elastic_worker_ips[count.index]}/${var.network_cidr_bits}"
+  gateway          = var.gateway
+  dns_servers      = var.dns_servers
+  ssh_public_key   = var.ssh_public_key
+  tags             = ["concourse-deploy", "concourse-worker", "elastic"]
 }
 
 # Pre-rendered so the template itself doesn't need a %{ for } control block
