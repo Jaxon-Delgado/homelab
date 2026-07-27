@@ -52,8 +52,10 @@ concourse-deploy/
 
 ## Contract C1 — Terraform (Track A, `terraform/`)
 
+*Amended by Amendment A1 — workers are now unprivileged LXCs via `modules/concourse-lxc`.*
+
 Files: `versions.tf`, `providers.tf`, `main.tf`, `variables.tf`, `outputs.tf`,
-`terraform.tfvars.example`, `templates/hosts.ini.tftpl`, `modules/concourse-vm/`.
+`terraform.tfvars.example`, `templates/hosts.ini.tftpl`, `modules/concourse-vm/`, `modules/concourse-lxc/`.
 
 **Provider auth:** bpg/proxmox reads `PROXMOX_VE_ENDPOINT` / `PROXMOX_VE_API_TOKEN` from the
 environment natively for the HTTP API (`insecure = var.proxmox_insecure` for self-signed certs,
@@ -111,6 +113,8 @@ in exactly the shape of `ansible/inventory/hosts.ini.example` (baseline contract
 ---
 
 ## Contract C2 — Inventory (baseline, frozen)
+
+*Amended by Amendment A1 — `ansible_user` is now per-group (web=ubuntu, workers=root).*
 
 `ansible/inventory/hosts.ini.example` (Terraform renders the real one; Ansible syntax-checks
 against the example in CI/`make test`):
@@ -381,3 +385,23 @@ matches C1/C3/C4; no invented Concourse flags (only those in C3 templates).
 Deploy-to-real-Proxmox is explicitly **out of scope** for this build session (requires Jax's
 Proxmox API token and reserved IPs); the acceptance bar is "everything validates locally and the
 runbook gets Jax from clone to green pipeline without editing code."
+
+---
+
+## Amendment A1 — Workers move from VMs to unprivileged LXCs (2026-07-26)
+
+**Status:** accepted — validated by a live spike (2026-07-24) and a fully automated rebuild through Terraform + Ansible (2026-07-26).
+
+**Context.** Container creation on VM workers hit runc's "remount-private … permission denied" failure 100% reproducibly (see the comment block in `ansible/roles/concourse_worker/templates/worker.env.j2`); the naive baggageclaim driver was the stopgap. A live spike showed an unprivileged LXC with `nesting=1,keyctl=1,fuse=1` runs both unprivileged and `privileged: true` tasks — `fuse=1` is required for privileged steps; nesting+keyctl alone is not enough.
+
+**Decision.** `concourse-web` stays a VM (no nested containers; Postgres keeps full virtualization). The static worker and the elastic pool become unprivileged LXCs via `terraform/modules/concourse-lxc` (`proxmox_virtual_environment_container`), keeping the same VMIDs, static IPs, sizings, and the count-driven elastic pool. Contract C4 (autoscaler) is untouched: worker_count.auto.tfvars → terraform apply → ansible --limit workers.
+
+**Contract changes.**
+- C2 (inventory) is amended: `ansible_user` moves from `[all:vars]` to per-group vars — web=`ubuntu` (cloud-init user), workers=`root` (LXC key injection targets root; no ubuntu user exists).
+- C1 gains `modules/concourse-lxc` and a vztmpl `proxmox_virtual_environment_download_file` (adopts the pre-existing template via `overwrite_unmanaged`).
+
+**Consequences.**
+- The `common` role's qemu-guest-agent removal task is a harmless no-op on LXC (package absent).
+- LXC memory is a hard cgroup cap with tiny observed idle usage — real headroom to raise `AUTOSCALER_MAX_WORKERS`, provided `elastic_worker_ips` grows with it.
+- Proxmox restricts LXC feature flags (`keyctl`, `fuse`) to root; the deployment's API-token identity matters for `terraform apply` of the features block (see README prerequisites).
+- Rebuilt workers present new SSH host keys; `ssh-keygen -R` is part of the rebuild runbook.

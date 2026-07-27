@@ -37,6 +37,8 @@ if pending == 0 and started == 0 and idle_polls >= 5:
 - **Min:** Never scale below `AUTOSCALER_MIN_WORKERS` (default 0)
 - **Static worker:** Always on; doesn't count toward max
 
+> **Memory headroom:** Worker LXCs have a hard cgroup memory cap (no ballooning). Observed idle usage is ~85 MB per worker under a 4 GB limit, leaving real headroom on the Proxmox host. You can raise `AUTOSCALER_MAX_WORKERS` beyond the default if needed — just add matching entries to `elastic_worker_ips` in `terraform.tfvars` (worker pool size is validated against this list length).
+
 ### Example Scenario
 
 ```
