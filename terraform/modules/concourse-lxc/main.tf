@@ -70,7 +70,11 @@ resource "proxmox_virtual_environment_container" "this" {
 resource "terraform_data" "features" {
   triggers_replace = proxmox_virtual_environment_container.this.id
 
+  # set-then-restart, not stop-set-start: pct set works on a running CT, so a
+  # failed restart can't strand the config half-applied; `stop || true` keeps
+  # a retry from wedging on an already-stopped CT. BatchMode fails fast when
+  # the autoscaler host has no usable key instead of hanging on a prompt.
   provisioner "local-exec" {
-    command = "ssh -o StrictHostKeyChecking=accept-new ${var.proxmox_ssh_user}@${var.proxmox_ssh_host} 'pct stop ${var.vm_id} && pct set ${var.vm_id} --features keyctl=1,nesting=1,fuse=1 && pct start ${var.vm_id}' && sleep 5"
+    command = "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new ${var.proxmox_ssh_user}@${var.proxmox_ssh_host} 'set -e; pct set ${var.vm_id} --features keyctl=1,nesting=1,fuse=1; pct stop ${var.vm_id} || true; pct start ${var.vm_id}' && sleep 5"
   }
 }

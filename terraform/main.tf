@@ -24,6 +24,9 @@ resource "proxmox_virtual_environment_download_file" "ubuntu_lxc_template" {
   node_name           = var.proxmox_node_name
   url                 = var.lxc_template_url
   overwrite_unmanaged = true
+  # Same rationale as the cloud image above: never re-download out from under
+  # existing containers, even if someone swaps the pinned URL for a rolling one.
+  overwrite = false
 }
 
 # concourse-web: ATC + TSA + Postgres, all on one VM.

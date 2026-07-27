@@ -254,13 +254,11 @@ Then `make provision` to restart.
 
 **When:** After any `make scale` or rebuild operation on a worker LXC.
 
-**Note:** Worker LXCs present new SSH host keys on each rebuild. After applying Terraform changes, remove the old key from your known_hosts:
+**Note:** Worker LXCs present new SSH host keys on each rebuild. Ansible and the autoscaler are immune — the generated inventory's `[workers:vars]` disables known-hosts persistence for workers (they're cattle). Your own manual `ssh root@<worker-ip>` sessions still cache keys, so clear stale ones with:
 
 ```bash
 ssh-keygen -R <worker-ip>
 ```
-
-On your next SSH connection, the new key will be accepted (thanks to `ansible_ssh_common_args=-o StrictHostKeyChecking=accept-new` in the inventory).
 
 Also remember: **workers are reached as `root`** (no ubuntu user on LXCs), while **web is reached as `ubuntu`** (cloud-init user on the VM).
 
