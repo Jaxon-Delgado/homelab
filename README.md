@@ -15,6 +15,7 @@ LAN-only by default; external exposure (NPMPlus reverse proxy + Let's Encrypt + 
 
 - **Proxmox VE** cluster (tested on recent PVE 8.x) with network access from your Mac
 - **Proxmox API token** with `VM.*` and LXC container privileges (create at Proxmox UI → Datacenter → API tokens)
+- **Root SSH to the Proxmox node** from wherever `terraform apply` runs (your Mac and/or the autoscaler host) — PVE only lets root@pam set the worker LXC feature flags (keyctl/fuse), so Terraform applies them via `pct set` over SSH (`proxmox_ssh_host` in tfvars)
 - **ubuntu-24.04-standard** LXC template (Terraform downloads and adopts it automatically on `local` storage; no manual prep needed)
 - **Reserved static IPs** on your LAN for web VM, static worker, and elastic pool (e.g., 10.0.0.5, 10.0.0.6, 10.0.0.20–10.0.0.30)
 - **SSH public key** (or generate one: `ssh-keygen -t ed25519 -f ~/.ssh/id_concourse`)

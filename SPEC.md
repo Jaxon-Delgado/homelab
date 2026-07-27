@@ -394,6 +394,8 @@ runbook gets Jax from clone to green pipeline without editing code."
 
 **Context.** Container creation on VM workers hit runc's "remount-private … permission denied" failure 100% reproducibly (see the comment block in `ansible/roles/concourse_worker/templates/worker.env.j2`); the naive baggageclaim driver was the stopgap. A live spike showed an unprivileged LXC with `nesting=1,keyctl=1,fuse=1` runs both unprivileged and `privileged: true` tasks — `fuse=1` is required for privileged steps; nesting+keyctl alone is not enough.
 
+**Root cause, found during the 2026-07-26 cutover.** The remount-private failure was never VM-vs-LXC: the `concourse_worker` role created `/opt/concourse{,/worker}` with mode `0750`, and unprivileged task containers run in a nested user namespace whose root cannot traverse a root-owned `0750` path (no DAC override across the userns boundary) — runc surfaces that as EPERM on its mount call. Manual root-shell repros always passed because real container/VM root does have DAC override, which is exactly why the bug looked haunted. The spike LXC worked because its hand-rolled install used default `0755` dirs. The role now enforces `0755`; the LXC migration is kept on its own merits (hard memory caps, tiny idle footprint, faster provisioning). The overlay baggageclaim driver was likely blocked by the same mode bit — retesting it is a tracked follow-up.
+
 **Decision.** `concourse-web` stays a VM (no nested containers; Postgres keeps full virtualization). The static worker and the elastic pool become unprivileged LXCs via `terraform/modules/concourse-lxc` (`proxmox_virtual_environment_container`), keeping the same VMIDs, static IPs, sizings, and the count-driven elastic pool. Contract C4 (autoscaler) is untouched: worker_count.auto.tfvars → terraform apply → ansible --limit workers.
 
 **Contract changes.**
@@ -403,5 +405,5 @@ runbook gets Jax from clone to green pipeline without editing code."
 **Consequences.**
 - The `common` role's qemu-guest-agent removal task is a harmless no-op on LXC (package absent).
 - LXC memory is a hard cgroup cap with tiny observed idle usage — real headroom to raise `AUTOSCALER_MAX_WORKERS`, provided `elastic_worker_ips` grows with it.
-- Proxmox restricts LXC feature flags (`keyctl`, `fuse`) to root; the deployment's API-token identity matters for `terraform apply` of the features block (see README prerequisites).
+- Proxmox restricts LXC feature flags (`keyctl`, `fuse`) to root@pam, and the API token isn't — `modules/concourse-lxc` applies them out-of-band (`pct set` over root SSH via a `terraform_data` local-exec, with `ignore_changes` so the provider doesn't strip them). Whatever runs `terraform apply` (including the autoscaler host) therefore needs root SSH to the Proxmox node.
 - Rebuilt workers present new SSH host keys; `ssh-keygen -R` is part of the rebuild runbook.
