@@ -6,6 +6,14 @@
 <STATIC_WORKER_IP> concourse_worker_name=worker-static
 ; elastic workers appended by Terraform as: <IP> concourse_worker_name=worker-elastic-<N>
 
-[all:vars]
+[web:vars]
 ansible_user=ubuntu
+
+[workers:vars]
+ansible_user=root
+; Workers are cattle: rebuilds reuse IPs with fresh host keys, and accept-new
+; aborts on changed keys — which would strand unattended autoscaler scale-ups.
+ansible_ssh_common_args=-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no
+
+[all:vars]
 ansible_ssh_common_args=-o StrictHostKeyChecking=accept-new

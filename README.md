@@ -2,23 +2,25 @@
 
 One-command Concourse CI deployment to a Proxmox homelab.
 
-This repo provisions a production-ready Concourse cluster on Proxmox using Terraform (VMs, not LXCs) and Ansible (systemd services, no Docker), implementing [ADR-001](https://github.com/jaxondelgado/second-brain/blob/main/Projects/Homelab/Concourse/concourse-homelab-adr.md) from the owner's second-brain vault.
+This repo provisions a production-ready Concourse cluster on Proxmox using Terraform (web VM + unprivileged worker LXCs) and Ansible (systemd services, no Docker), implementing [ADR-001](https://github.com/jaxondelgado/second-brain/blob/main/Projects/Homelab/Concourse/concourse-homelab-adr.md) from the owner's second-brain vault.
 
-**Stack:** Concourse 8.2.4 on Ubuntu 24.04 VMs:
+**Stack:** Concourse 8.2.4 on Ubuntu 24.04:
 - **Web VM** (ATC + TSA + Postgres): 2 cores, 6 GB RAM, 32 GB disk
-- **Static worker**: 2 cores, 4 GB RAM, 48 GB disk (always on, baseline capacity)
-- **Elastic workers** (1–N): 4 cores, 7 GB RAM, 48 GB disk each (scaled by Terraform via autoscaler)
+- **Static worker** (unprivileged LXC): 2 cores, 4 GB RAM, 48 GB disk (always on, baseline capacity) — features: nesting=1, keyctl=1, fuse=1
+- **Elastic workers** (1–N, unprivileged LXCs): 4 cores, 7 GB RAM, 48 GB disk each (scaled by Terraform via autoscaler) — same features
 
 LAN-only by default; external exposure (NPMPlus reverse proxy + Let's Encrypt + GitHub OAuth) is ready-to-enable via docs.
 
 ## Prerequisites
 
 - **Proxmox VE** cluster (tested on recent PVE 8.x) with network access from your Mac
-- **Proxmox API token** with `VM.*` privileges (create at Proxmox UI → Datacenter → API tokens)
+- **Proxmox API token** with `VM.*` and LXC container privileges (create at Proxmox UI → Datacenter → API tokens)
+- **Root SSH to the Proxmox node** from wherever `terraform apply` runs (your Mac and/or the autoscaler host) — PVE only lets root@pam set the worker LXC feature flags (keyctl/fuse), so Terraform applies them via `pct set` over SSH (`proxmox_ssh_host` in tfvars)
+- **ubuntu-24.04-standard** LXC template (Terraform downloads and adopts it automatically on `local` storage; no manual prep needed)
 - **Reserved static IPs** on your LAN for web VM, static worker, and elastic pool (e.g., 10.0.0.5, 10.0.0.6, 10.0.0.20–10.0.0.30)
 - **SSH public key** (or generate one: `ssh-keygen -t ed25519 -f ~/.ssh/id_concourse`)
 - **macOS with Homebrew** (M-series or Intel; Homebrew must be installed)
-- **~30 GB free space** on Proxmox storage for the cloud image + VMs
+- **~30 GB free space** on Proxmox storage for the cloud image + containers
 
 ## Quickstart
 
@@ -103,7 +105,7 @@ You now have a working Concourse cluster with a test pipeline running.
 
 | Path | Owned by | Purpose |
 |------|----------|---------|
-| `terraform/` | Track A | Proxmox VM provisioning (VMs, volumes, networking, state) |
+| `terraform/` | Track A | Proxmox VM + LXC provisioning (web VM, worker LXCs, volumes, networking, state) |
 | `ansible/` | Track B | Concourse installation, keys, systemd services, Postgres setup |
 | `autoscaler/` | Track C | Python autoscaler; scales elastic worker pool based on pending builds |
 | `scripts/` | Track D1 | Bootstrap scripts for Mac and control node |

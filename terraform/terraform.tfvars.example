@@ -8,6 +8,10 @@
 
 proxmox_node_name = "<PROXMOX_NODE_NAME>"
 
+# Root SSH target for pct-applied LXC feature flags (keyctl/fuse are
+# root@pam-only via the API). Same host your PROXMOX_SSH_HOST in .env points at.
+proxmox_ssh_host = "<PROXMOX_HOST_IP>"
+
 gateway = "<GATEWAY_IP>"
 
 web_ip_cidr            = "<WEB_VM_IP>/24"

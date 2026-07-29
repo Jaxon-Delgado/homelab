@@ -89,13 +89,19 @@
     group: root
     mode: '0644'
 
-- name: Ensure worker work directory exists
+# 0755, not 0750: unprivileged task containers run in a nested user namespace
+# whose root cannot traverse a root-owned 0750 path — runc dies with
+# "remount-private ... permission denied" (the original worker bug).
+- name: Ensure worker work directory exists (world-traversable)
   ansible.builtin.file:
-    path: /opt/concourse/worker
+    path: "{{ item }}"
     state: directory
     owner: root
     group: root
-    mode: '0750'
+    mode: '0755'
+  loop:
+    - /opt/concourse
+    - /opt/concourse/worker
 
 - name: Template worker.env
   ansible.builtin.template:

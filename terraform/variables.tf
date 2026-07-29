@@ -17,6 +17,11 @@ variable "proxmox_ssh_username" {
   default     = "root"
 }
 
+variable "proxmox_ssh_host" {
+  description = "Address of the Proxmox node for direct SSH. Worker LXC feature flags (keyctl/fuse) are root@pam-only via the API, so modules/concourse-lxc applies them with pct over this connection."
+  type        = string
+}
+
 # --- Datastores / image ---
 
 variable "datastore_id" {
@@ -35,6 +40,12 @@ variable "cloud_image_url" {
   description = "URL of the Ubuntu 24.04 (noble) cloud image."
   type        = string
   default     = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+}
+
+variable "lxc_template_url" {
+  description = "URL of the Ubuntu 24.04 standard LXC template."
+  type        = string
+  default     = "http://download.proxmox.com/images/system/ubuntu-24.04-standard_24.04-2_amd64.tar.zst"
 }
 
 # --- Networking ---

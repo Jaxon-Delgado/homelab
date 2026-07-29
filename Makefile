@@ -116,8 +116,8 @@ bootstrap-control-node: ## Provision the always-on control node LXC on Proxmox (
 
 ## --- Teardown -----------------------------------------------------------
 
-destroy: ## Interactively destroy ALL Concourse VMs via terraform destroy
-	@printf 'Type yes to destroy ALL Concourse VMs: '; \
+destroy: ## Interactively destroy ALL Concourse nodes (web VM + worker LXCs) via terraform destroy
+	@printf 'Type yes to destroy ALL Concourse nodes (web VM + worker LXCs): '; \
 	read confirm; \
 	if [ "$$confirm" != "yes" ]; then \
 		echo "Aborted (typed: '$$confirm')."; \
