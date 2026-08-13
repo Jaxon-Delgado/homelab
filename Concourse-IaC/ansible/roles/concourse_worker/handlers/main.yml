@@ -1,0 +1,6 @@
+---
+- name: restart concourse-worker
+  ansible.builtin.systemd:
+    name: concourse-worker
+    daemon_reload: true
+    state: restarted

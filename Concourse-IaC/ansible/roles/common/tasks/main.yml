@@ -1,0 +1,24 @@
+---
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - curl
+      - tar
+      - ca-certificates
+      - postgresql-client
+    state: present
+
+# qemu-guest-agent is deliberately NOT installed: Terraform disables its
+# virtio-serial channel (agent { enabled = false } in modules/concourse-vm)
+# since static IPs mean nothing in this stack reads agent-provided data.
+# Installing/starting the service without that channel fails at boot --
+# its systemd unit depends on a device node Proxmox never creates.
+- name: Remove qemu-guest-agent if present (stray from an earlier attempt)
+  ansible.builtin.apt:
+    name: qemu-guest-agent
+    state: absent

@@ -1,0 +1,23 @@
+---
+# Play 1: Concourse web node (ATC + TSA + Postgres, single VM).
+- name: Configure Concourse web/db node
+  hosts: web
+  become: true
+  roles:
+    - common
+    - postgres
+    - concourse_keys
+    - concourse_web
+
+# Play 2: Concourse worker nodes (static + elastic pool).
+#
+# Must work standalone with `--limit workers` (autoscaler scale-ups re-run only this
+# play). The concourse_worker role therefore fetches the worker private key and TSA
+# host public key itself, via `slurp` + `delegate_to: "{{ groups['web'][0] }}"` inside
+# its own tasks — it does NOT rely on facts gathered/set during play 1.
+- name: Configure Concourse worker nodes
+  hosts: workers
+  become: true
+  roles:
+    - common
+    - concourse_worker

@@ -1,0 +1,114 @@
+---
+- name: Install PostgreSQL server and client tooling
+  ansible.builtin.apt:
+    name:
+      - postgresql
+      - postgresql-contrib
+      - python3-psycopg2
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure PostgreSQL is enabled and started
+  ansible.builtin.systemd:
+    name: postgresql
+    enabled: true
+    state: started
+
+- name: Discover installed PostgreSQL major-version config directory
+  ansible.builtin.find:
+    paths: /etc/postgresql
+    file_type: directory
+  register: postgres_version_dirs
+
+- name: Set PostgreSQL config path facts
+  ansible.builtin.set_fact:
+    postgres_main_dir: "{{ postgres_version_dirs.files[0].path }}/main"
+
+- name: Set PostgreSQL config file facts
+  ansible.builtin.set_fact:
+    postgres_conf_d_dir: "{{ postgres_main_dir }}/conf.d"
+    postgres_hba_path: "{{ postgres_main_dir }}/pg_hba.conf"
+
+- name: Ensure conf.d drop-in directory exists
+  ansible.builtin.file:
+    path: "{{ postgres_conf_d_dir }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: '0750'
+
+- name: Set listen_addresses via conf.d drop-in
+  ansible.builtin.template:
+    src: 99-concourse-listen.conf.j2
+    dest: "{{ postgres_conf_d_dir }}/99-concourse-listen.conf"
+    owner: postgres
+    group: postgres
+    mode: '0640'
+  notify: restart postgresql
+
+- name: Allow concourse_db_allowed_cidr to reach the Concourse database (scram-sha-256)
+  community.postgresql.postgresql_pg_hba:
+    dest: "{{ postgres_hba_path }}"
+    contype: host
+    databases: "{{ concourse_db_name }}"
+    users: "{{ concourse_db_user }}"
+    source: "{{ concourse_db_allowed_cidr }}"
+    method: scram-sha-256
+    state: present
+  notify: restart postgresql
+
+# Handlers only run at end-of-play by default -- the role/db tasks below
+# connect over the local Unix socket, so a pending restart (e.g. picking up
+# the listen_addresses/pg_hba changes above) must apply now, not after them.
+- name: Flush pending handlers so Postgres is actually up before we connect
+  ansible.builtin.meta: flush_handlers
+
+# `systemd: name=postgresql` above only checks Debian's dispatcher unit,
+# which reports itself active(exited) regardless of whether the real
+# per-version cluster actually stayed up -- so a cluster stuck failed (e.g.
+# from a since-fixed config error on an earlier run) is invisible to it, and
+# once the config file stops changing, nothing above notifies a restart
+# either. Check and fix the real cluster unit explicitly before relying on it.
+- name: Determine installed PostgreSQL major version
+  ansible.builtin.set_fact:
+    postgres_major_version: "{{ postgres_version_dirs.files[0].path | basename }}"
+
+- name: Check whether the PostgreSQL cluster service is active
+  ansible.builtin.command: "systemctl is-active postgresql@{{ postgres_major_version }}-main"
+  register: postgres_cluster_active
+  changed_when: false
+  failed_when: false
+
+- name: Restart the PostgreSQL cluster service if it isn't actually active
+  ansible.builtin.systemd:
+    name: "postgresql@{{ postgres_major_version }}-main"
+    state: restarted
+  when: postgres_cluster_active.stdout != "active"
+
+- name: Wait for PostgreSQL to accept local connections
+  ansible.builtin.command: pg_isready -h /var/run/postgresql
+  register: postgres_ready
+  changed_when: false
+  until: postgres_ready.rc == 0
+  retries: 10
+  delay: 2
+
+- name: Ensure Concourse database role exists
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: "{{ concourse_db_user }}"
+    password: "{{ concourse_db_password }}"
+    encrypted: true
+    role_attr_flags: LOGIN
+    state: present
+
+- name: Ensure Concourse database exists
+  become: true
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: "{{ concourse_db_name }}"
+    owner: "{{ concourse_db_user }}"
+    encoding: UTF-8
+    state: present

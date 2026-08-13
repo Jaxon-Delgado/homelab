@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodically run the Concourse elastic worker autoscaler
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+Unit=concourse-autoscaler.service
+
+[Install]
+WantedBy=timers.target

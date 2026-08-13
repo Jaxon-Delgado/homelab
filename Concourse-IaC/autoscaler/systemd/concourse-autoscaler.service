@@ -1,0 +1,10 @@
+[Unit]
+Description=Concourse elastic worker autoscaler (one-shot poll and scale)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/concourse-autoscaler.env
+ExecStart=/usr/local/bin/uv --directory /opt/concourse-deploy/autoscaler run concourse-autoscaler --once

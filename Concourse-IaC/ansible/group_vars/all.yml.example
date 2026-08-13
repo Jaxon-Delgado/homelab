@@ -1,0 +1,20 @@
+---
+concourse_version: "8.2.4"
+concourse_install_dir: /usr/local/concourse          # tarball unpacks bin/ etc. here
+concourse_keys_dir: /usr/local/concourse/keys
+concourse_web_bind_port: 8080
+concourse_external_url: "http://{{ hostvars[groups['web'][0]].ansible_host | default(groups['web'][0]) }}:8080"
+concourse_db_name: concourse_db
+concourse_db_user: concourse
+concourse_db_password: REPLACE_ME_STRONG_DB_PASSWORD
+concourse_db_allowed_cidr: "<LAN_SUBNET_CIDR>"        # e.g. 10.0.0.0/24
+concourse_admin_user: admin
+concourse_admin_password: REPLACE_ME_STRONG_ADMIN_PASSWORD
+concourse_cluster_name: Concourse
+
+# --- external exposure (docs/expose-externally.md) ---
+# Setting concourse_github_client_id turns on the GitHub OAuth block in
+# web.env; all three must then be set together.
+# concourse_github_client_id: "<OAUTH_APP_ID>"
+# concourse_github_client_secret: "<OAUTH_APP_SECRET>"
+# concourse_main_team_github_user: "<YOUR_GITHUB_USERNAME>"
