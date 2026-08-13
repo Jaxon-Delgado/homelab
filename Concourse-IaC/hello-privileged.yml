@@ -1,0 +1,13 @@
+jobs:
+- name: hello-world-privileged
+  plan:
+  - task: say-hello
+    privileged: true
+    config:
+      platform: linux
+      image_resource:
+        type: registry-image
+        source: {repository: busybox}
+      run:
+        path: echo
+        args: ["Hello, Concourse (privileged)!"]

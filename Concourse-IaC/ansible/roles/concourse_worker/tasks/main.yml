@@ -1,0 +1,129 @@
+---
+- name: Check whether Concourse is already unpacked
+  ansible.builtin.stat:
+    path: "{{ concourse_install_dir }}/bin/concourse"
+  register: concourse_worker_bin_stat
+
+- name: Check installed Concourse version
+  ansible.builtin.command: "{{ concourse_install_dir }}/bin/concourse --version"
+  register: concourse_worker_installed_version
+  changed_when: false
+  when: concourse_worker_bin_stat.stat.exists
+
+# The tarball unpacks into a version-independent path, so a bare "does the binary
+# exist" check can't detect a concourse_version bump — wipe just the tarball-owned
+# bin/ dir whenever the installed binary's own --version disagrees with group_vars,
+# so the download/unpack below actually re-triggers. Deliberately scoped to bin/
+# only: concourse_install_dir also holds keys/ (concourse_keys_dir) and worker.env,
+# which must survive a version bump untouched.
+- name: Remove tarball-owned bin/ on version mismatch
+  ansible.builtin.file:
+    path: "{{ concourse_install_dir }}/bin"
+    state: absent
+  when: concourse_worker_bin_stat.stat.exists and concourse_worker_installed_version.stdout | trim != concourse_version
+  notify: restart concourse-worker
+
+- name: Re-check whether Concourse is unpacked
+  ansible.builtin.stat:
+    path: "{{ concourse_install_dir }}/bin/concourse"
+  register: concourse_worker_bin_stat2
+
+- name: Download Concourse release tarball
+  ansible.builtin.get_url:
+    url: "https://github.com/concourse/concourse/releases/download/v{{ concourse_version }}/concourse-{{ concourse_version }}-linux-amd64.tgz"
+    dest: "/tmp/concourse-{{ concourse_version }}-linux-amd64.tgz"
+    mode: '0644'
+  when: not concourse_worker_bin_stat2.stat.exists
+
+- name: Unpack Concourse release tarball into /usr/local
+  ansible.builtin.unarchive:
+    src: "/tmp/concourse-{{ concourse_version }}-linux-amd64.tgz"
+    dest: /usr/local
+    remote_src: true
+    creates: "{{ concourse_install_dir }}/bin/concourse"
+
+- name: Symlink concourse binary onto PATH
+  ansible.builtin.file:
+    src: "{{ concourse_install_dir }}/bin/concourse"
+    dest: /usr/local/bin/concourse
+    state: link
+    force: true
+
+- name: Ensure Concourse keys directory exists
+  ansible.builtin.file:
+    path: "{{ concourse_keys_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0750'
+
+# Keys are pushed from the controller, not scp'd web -> worker directly. Delegating to
+# the web host here (rather than consuming facts set during play 1) is what lets this
+# whole role — and therefore `site.yml --limit workers` — run standalone, which the
+# autoscaler relies on for scale-ups.
+- name: Slurp worker private key from web node
+  ansible.builtin.slurp:
+    src: "{{ concourse_keys_dir }}/worker_key"
+  register: concourse_worker_key_slurp
+  delegate_to: "{{ groups['web'][0] }}"
+
+- name: Slurp TSA host public key from web node
+  ansible.builtin.slurp:
+    src: "{{ concourse_keys_dir }}/tsa_host_key.pub"
+  register: concourse_tsa_host_pub_slurp
+  delegate_to: "{{ groups['web'][0] }}"
+
+- name: Write worker private key
+  ansible.builtin.copy:
+    content: "{{ concourse_worker_key_slurp.content | b64decode }}"
+    dest: "{{ concourse_keys_dir }}/worker_key"
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: Write TSA host public key
+  ansible.builtin.copy:
+    content: "{{ concourse_tsa_host_pub_slurp.content | b64decode }}"
+    dest: "{{ concourse_keys_dir }}/tsa_host_key.pub"
+    owner: root
+    group: root
+    mode: '0644'
+
+# 0755, not 0750: unprivileged task containers run in a nested user namespace
+# whose root cannot traverse a root-owned 0750 path — runc dies with
+# "remount-private ... permission denied" (the original worker bug).
+- name: Ensure worker work directory exists (world-traversable)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - /opt/concourse
+    - /opt/concourse/worker
+
+- name: Template worker.env
+  ansible.builtin.template:
+    src: worker.env.j2
+    dest: "{{ concourse_install_dir }}/worker.env"
+    owner: root
+    group: root
+    mode: '0600'
+  notify: restart concourse-worker
+
+- name: Template concourse-worker systemd unit
+  ansible.builtin.template:
+    src: concourse-worker.service.j2
+    dest: /etc/systemd/system/concourse-worker.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: restart concourse-worker
+
+- name: Enable and start concourse-worker
+  ansible.builtin.systemd:
+    name: concourse-worker
+    daemon_reload: true
+    enabled: true
+    state: started
